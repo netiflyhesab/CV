@@ -46,7 +46,7 @@ details{border-top:1px solid var(--bd);padding:8px 0}summary{cursor:pointer}
  <h2>🔑 Gemini API açarı</h2>
  <p class="mut" style="font-size:14px;margin:0 0 8px">Pulsuz açarı <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> səhifəsində “Create API key” ilə alın və bura yapışdırın. Açar yalnız bu brauzerdə saxlanılır.</p>
  <div class="row"><div><label>API açarı</label><input id="akey" type="password" autocomplete="off" placeholder="AIza..."></div>
- <div><label>Model</label><input id="amodel" value="gemini-2.5-flash"></div></div>
+ <div><label>Model</label><input id="amodel" value="gemini-3.5-flash-lite"></div></div>
  <p><button class="p" id="ksave">Yadda saxla</button> <button class="d" id="kdel">Açarı sil</button> <span id="kst" class="mut"></span></p>
 </div>
 <section id="setup">
@@ -100,9 +100,9 @@ var $=function(i){return document.getElementById(i)};
 var LET="ABCDE";
 var S=null; // session
 function getKey(){try{return localStorage.getItem("ty_gkey")||""}catch(e){return ""}}
-function getModel(){try{return localStorage.getItem("ty_gmodel")||"gemini-2.5-flash"}catch(e){return "gemini-2.5-flash"}}
+function getModel(){try{return localStorage.getItem("ty_gmodel")||"gemini-3.5-flash-lite"}catch(e){return "gemini-3.5-flash-lite"}}
 (function(){var k=getKey();if(k){$("akey").value=k;$("kst").textContent="✓ açar yadda saxlanıb"}$("amodel").value=getModel();
-$("ksave").onclick=function(){var v=$("akey").value.trim();if(!v){$("kst").textContent="Açar boşdur";return}try{localStorage.setItem("ty_gkey",v);localStorage.setItem("ty_gmodel",$("amodel").value.trim()||"gemini-2.5-flash");$("kst").textContent="✓ yadda saxlandı"}catch(e){$("kst").textContent="Brauzer saxlamağa icazə vermir"}};
+$("ksave").onclick=function(){var v=$("akey").value.trim();if(!v){$("kst").textContent="Açar boşdur";return}try{localStorage.setItem("ty_gkey",v);localStorage.setItem("ty_gmodel",$("amodel").value.trim()||"gemini-3.5-flash-lite");$("kst").textContent="✓ yadda saxlandı"}catch(e){$("kst").textContent="Brauzer saxlamağa icazə vermir"}};
 $("kdel").onclick=function(){try{localStorage.removeItem("ty_gkey")}catch(e){}$("akey").value="";$("kst").textContent="Açar silindi"}})();
 function toB64(b){return new Promise(function(res,rej){var r=new FileReader();r.onload=function(){res(String(r.result).split(",")[1])};r.onerror=function(){rej(new Error("Şəkil oxunmadı"))};r.readAsDataURL(b)})}
 function esc(t){return String(t).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
@@ -157,7 +157,7 @@ async function process(st){
   p+="   Cavab oxunmursa və ya aydın deyilsə readable=false və awarded=0 yaz. Cavab yoxdursa text=\"\", readable=true, awarded=0.\n"}
  p+="Yalnız JSON qaytar, başqa heç nə yazma, formatı: {\"name\":\"\",\"closed\":{\"1\":\"A\"},\"open\":{\"1\":{\"text\":\"\",\"readable\":true,\"awarded\":0}}}";
  var b64=await toB64(blob);
- var resp=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(getModel())+":generateContent",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},body:JSON.stringify({contents:[{parts:[{text:p},{inline_data:{mime_type:"image/jpeg",data:b64}}]}],generationConfig:{responseMimeType:"application/json",temperature:0}})});
+ var resp=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(getModel())+":generateContent",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},body:JSON.stringify({contents:[{parts:[{text:p},{inline_data:{mime_type:"image/jpeg",data:b64}}]}],generationConfig:{responseMimeType:"application/json"}})});
  var data=await resp.json().catch(function(){return null});
  if(!resp.ok){var em=(data&&data.error&&data.error.message)||("HTTP "+resp.status);if(resp.status===429)em="Limit doldu, bir az gözləyib “Yenidən” basın";throw new Error(em)}
  var txt=data&&data.candidates&&data.candidates[0]&&data.candidates[0].content&&data.candidates[0].content.parts&&data.candidates[0].content.parts.map(function(x){return x.text||""}).join("");
