@@ -3,7 +3,6 @@
 <head>
 <meta charset="utf-8">
 <title>Test Yoxlayıcı</title>
-<meta name="claude:search" content="Müəllimlər üçün test yoxlama aləti. Sessiya başladılır, düzgün cavablar və ballar daxil edilir, şagird kağızlarının şəkilləri çəkilir və ya qalereyadan yüklənir, qapalı və açıq suallar avtomatik yoxlanır, nəticə cədvəli çıxır. Sadə dizayn, test checker və grader kimi də tanınır.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 :root{--bg:#f6f7f9;--card:#fff;--tx:#1d2330;--mut:#667085;--bd:#dfe3ea;--ac:#2f6fed;--act:#fff;--ok:#15803d;--bad:#b91c1c;--warn:#b45309;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
@@ -43,6 +42,13 @@ details{border-top:1px solid var(--bd);padding:8px 0}summary{cursor:pointer}
 <main>
 <h1>📝 Test Yoxlayıcı</h1>
 
+<div class="card" id="keybox">
+ <h2>🔑 Gemini API açarı</h2>
+ <p class="mut" style="font-size:14px;margin:0 0 8px">Pulsuz açarı <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> səhifəsində “Create API key” ilə alın və bura yapışdırın. Açar yalnız bu brauzerdə saxlanılır.</p>
+ <div class="row"><div><label>API açarı</label><input id="akey" type="password" autocomplete="off" placeholder="AIza..."></div>
+ <div><label>Model</label><input id="amodel" value="gemini-2.5-flash"></div></div>
+ <p><button class="p" id="ksave">Yadda saxla</button> <button class="d" id="kdel">Açarı sil</button> <span id="kst" class="mut"></span></p>
+</div>
 <section id="setup">
  <div class="card">
   <h2>1. Sessiyanın məlumatları</h2>
@@ -93,7 +99,12 @@ details{border-top:1px solid var(--bd);padding:8px 0}summary{cursor:pointer}
 var $=function(i){return document.getElementById(i)};
 var LET="ABCDE";
 var S=null; // session
-var sample=null, dl=null;
+function getKey(){try{return localStorage.getItem("ty_gkey")||""}catch(e){return ""}}
+function getModel(){try{return localStorage.getItem("ty_gmodel")||"gemini-2.5-flash"}catch(e){return "gemini-2.5-flash"}}
+(function(){var k=getKey();if(k){$("akey").value=k;$("kst").textContent="✓ açar yadda saxlanıb"}$("amodel").value=getModel();
+$("ksave").onclick=function(){var v=$("akey").value.trim();if(!v){$("kst").textContent="Açar boşdur";return}try{localStorage.setItem("ty_gkey",v);localStorage.setItem("ty_gmodel",$("amodel").value.trim()||"gemini-2.5-flash");$("kst").textContent="✓ yadda saxlandı"}catch(e){$("kst").textContent="Brauzer saxlamağa icazə vermir"}};
+$("kdel").onclick=function(){try{localStorage.removeItem("ty_gkey")}catch(e){}$("akey").value="";$("kst").textContent="Açar silindi"}})();
+function toB64(b){return new Promise(function(res,rej){var r=new FileReader();r.onload=function(){res(String(r.result).split(",")[1])};r.onerror=function(){rej(new Error("Şəkil oxunmadı"))};r.readAsDataURL(b)})}
 function esc(t){return String(t).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function save(){try{if(S){var c=JSON.parse(JSON.stringify(S));c.students.forEach(function(s){delete s.thumb});localStorage.setItem("ty_session",JSON.stringify(c))}}catch(e){}}
 function clearSave(){try{localStorage.removeItem("ty_session")}catch(e){}}
@@ -120,14 +131,12 @@ $("start").onclick=async function(){
  S={name:$("sname").value.trim()||"Sessiya",nv:+$("nv").value,key:ca.map(function(e,i){return{a:e.value,p:+cp[i].value||0}}),
     open:om.map(function(e,i){return{m:e.value.trim(),p:+op[i].value||0}}),checkOpen:$("chkopen").checked,students:[]};
  $("msg").textContent="";
- try{sample=await claude.use("sample");var lim=sample&&await sample.limits().catch(function(){return null});if(!lim||!lim.images)sample=null}catch(e){sample=null}
- try{dl=await claude.use("downloads")}catch(e){dl=null}
+ if(!getKey()){$("msg").textContent="Əvvəlcə yuxarıda Gemini API açarını yadda saxlayın.";$("keybox").scrollIntoView();return}
  openWork();save();
 };
 function openWork(){
  $("setup").classList.add("hid");$("work").classList.remove("hid");
  $("wtitle").textContent=S.name;
- if(!sample)$("msg").textContent="Diqqət: Claude ilə şəkil oxuma bu görünüşdə mövcud deyil. Səhifəni Claude hesabınızla açın.";
  render();
 }
 
@@ -140,14 +149,20 @@ function addStudent(f){var st={id:++uid,name:"",status:"wait",closed:{},open:{},
 async function pump(){if(busy)return;busy=true;while(queue.length){var st=queue.shift();st.status="busy";render();try{await process(st)}catch(err){st.status="err";st.err=(err&&err.message)||"xəta"}render();save()}busy=false}
 function shrink(f){return new Promise(function(res,rej){var im=new Image();im.onload=function(){var m=1800,r=Math.min(1,m/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*r);c.height=Math.round(im.height*r);c.getContext("2d").drawImage(im,0,0,c.width,c.height);c.toBlob(function(b){b?res(b):rej(new Error("Şəkil işlənmədi"))},"image/jpeg",.85)};im.onerror=function(){rej(new Error("Şəkil açılmadı"))};im.src=URL.createObjectURL(f)})}
 async function process(st){
- if(!sample)throw new Error("Claude mövcud deyil");
+ var key=getKey();if(!key)throw new Error("API açarı yoxdur");
  var blob=await shrink(st.file),n=S.key.length,opts=LET.slice(0,S.nv).split("").join(", ");
  var p="Bu şəkil bir şagirdin doldurduğu test kağızıdır. Tapşırıq:\n1) Şagirdin adını/soyadını oxu (yoxdursa boş sətir).\n";
  if(n)p+="2) Qapalı suallar: "+n+" sual, variantlar "+opts+". Hər sualda şagirdin işarələdiyi variantı müəyyən et. Heç nə işarələnməyibsə \"\" yaz. Birdən çox işarə, silinmiş və ya aydın olmayan hallarda \"?\" yaz. Heç vaxt təxmin etmə.\n";
  if(S.open.length&&S.checkOpen){p+="3) Açıq suallar (şagirdin əl yazısı cavabını oxu və verilmiş nümunə cavaba görə qiymətləndir; qismən bal ola bilər):\n";S.open.forEach(function(o,i){p+="   Açıq "+(i+1)+": nümunə cavab = "+(o.m||"(verilməyib, ümumi düzgünlüyə bax)")+"; maksimum bal = "+o.p+"\n"})
   p+="   Cavab oxunmursa və ya aydın deyilsə readable=false və awarded=0 yaz. Cavab yoxdursa text=\"\", readable=true, awarded=0.\n"}
  p+="Yalnız JSON qaytar, başqa heç nə yazma, formatı: {\"name\":\"\",\"closed\":{\"1\":\"A\"},\"open\":{\"1\":{\"text\":\"\",\"readable\":true,\"awarded\":0}}}";
- var r=await sample.json(p,{images:[blob],cache:false});
+ var b64=await toB64(blob);
+ var resp=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(getModel())+":generateContent",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},body:JSON.stringify({contents:[{parts:[{text:p},{inline_data:{mime_type:"image/jpeg",data:b64}}]}],generationConfig:{responseMimeType:"application/json",temperature:0}})});
+ var data=await resp.json().catch(function(){return null});
+ if(!resp.ok){var em=(data&&data.error&&data.error.message)||("HTTP "+resp.status);if(resp.status===429)em="Limit doldu, bir az gözləyib “Yenidən” basın";throw new Error(em)}
+ var txt=data&&data.candidates&&data.candidates[0]&&data.candidates[0].content&&data.candidates[0].content.parts&&data.candidates[0].content.parts.map(function(x){return x.text||""}).join("");
+ if(!txt)throw new Error("Boş cavab gəldi");
+ var r;try{r=JSON.parse(txt.replace(/```json|```/g,"").trim())}catch(e){throw new Error("Cavab oxunmadı")}
  if(!r||typeof r!=="object")throw new Error("Cavab oxunmadı");
  st.name=String(r.name||"").trim();
  for(var i=1;i<=n;i++){var v=String((r.closed||{})[i]==null?"":(r.closed||{})[i]).trim().toUpperCase();st.closed[i]=(v===""||v==="?"||LET.slice(0,S.nv).indexOf(v)>-1&&v.length===1)?v:"?"}
@@ -198,7 +213,7 @@ document.addEventListener("click",function(e){var t=e.target,s;
 // ---- export / end
 function csvText(){var rows=[["Şagird","Düzgün","Səhv","Boş","Oxunmadı","Bal","Maks. bal"]];S.students.filter(function(s){return s.status==="done"}).forEach(function(s,i){var t=stats(s);rows.push([s.name||"Şagird "+(i+1),t.c,t.w,t.b,t.u+t.uo,f(t.sc),f(t.mx)])});
  return "\ufeff"+rows.map(function(r){return r.map(function(c){return '"'+String(c).replace(/"/g,'""')+'"'}).join(",")}).join("\n")}
-$("csv").onclick=async function(){try{if(!dl)throw 0;await dl.save({filename:(S.name||"netice")+".csv",data:csvText()})}catch(e){try{await navigator.clipboard.writeText(csvText());$("msg").textContent="Yükləmə mümkün olmadı, nəticələr mübadilə buferinə köçürüldü."}catch(x){$("msg").textContent="Yükləmə mümkün olmadı."}}};
+$("csv").onclick=async function(){try{var u=URL.createObjectURL(new Blob([csvText()],{type:"text/csv;charset=utf-8"})),a=document.createElement("a");a.href=u;a.download=(S.name||"netice")+".csv";document.body.appendChild(a);a.click();a.remove()}catch(e){$("msg").textContent="Yükləmə mümkün olmadı."}};
 $("end").onclick=function(){
  if(!document.getElementById("endsure")){var b=document.createElement("span");b.id="endsure";b.innerHTML=' Bitirək? <button class="d" id="yes">Bəli</button>';$("end").after(b);$("yes").onclick=function(){
   S.ended=true;$("work").querySelector(".big").classList.add("hid");$("work").querySelector("p").classList.add("hid");$("end").classList.add("hid");b.remove();
