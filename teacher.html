@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+<meta charset="utf-8">
+<title>Test Yoxlayıcı</title>
+<meta name="claude:search" content="Müəllimlər üçün test yoxlama aləti. Sessiya başladılır, düzgün cavablar və ballar daxil edilir, şagird kağızlarının şəkilləri çəkilir və ya qalereyadan yüklənir, qapalı və açıq suallar avtomatik yoxlanır, nəticə cədvəli çıxır. Sadə dizayn, test checker və grader kimi də tanınır.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--tx:#1d2330;--mut:#667085;--bd:#dfe3ea;--ac:#2f6fed;--act:#fff;--ok:#15803d;--bad:#b91c1c;--warn:#b45309;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14171d;--card:#1d222b;--tx:#e8ebf1;--mut:#9aa3b2;--bd:#323946;--ac:#6b9bff;--act:#101319;--ok:#4ade80;--bad:#f87171;--warn:#fbbf24;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#14171d;--card:#1d222b;--tx:#e8ebf1;--mut:#9aa3b2;--bd:#323946;--ac:#6b9bff;--act:#101319;--ok:#4ade80;--bad:#f87171;--warn:#fbbf24;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:760px;margin:0 auto;padding:16px}
+h1{font-size:22px;margin:4px 0 14px}h2{font-size:17px;margin:0 0 10px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:16px;margin-bottom:14px}
+label{display:block;font-size:14px;color:var(--mut);margin-bottom:4px}
+input,select,textarea{width:100%;padding:10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font:inherit}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+button{font:inherit;padding:10px 16px;border-radius:8px;border:1px solid var(--bd);background:var(--card);color:var(--tx);cursor:pointer}
+button.p{background:var(--ac);color:var(--act);border-color:var(--ac);font-weight:600}
+button.d{color:var(--bad)}button:disabled{opacity:.5}
+.sc{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--bd);text-align:left;white-space:nowrap}
+td input,td select{padding:6px;min-width:60px}
+td.w input{min-width:180px}
+.chk{display:flex;gap:8px;align-items:center;margin:12px 0}.chk input{width:auto}
+.hid{display:none}
+.big{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.big button{padding:16px 10px;font-size:16px}
+.q{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--bd);font-size:14px}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}.mut{color:var(--mut)}
+.pill{display:inline-block;padding:2px 8px;border-radius:99px;border:1px solid var(--bd);font-size:13px}
+details{border-top:1px solid var(--bd);padding:8px 0}summary{cursor:pointer}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin-top:8px}
+.grid div{font-size:13px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<main>
+<h1>📝 Test Yoxlayıcı</h1>
+
+<section id="setup">
+ <div class="card">
+  <h2>1. Sessiyanın məlumatları</h2>
+  <div class="row">
+   <div><label>Sessiya adı</label><input id="sname" placeholder="məs. 7A riyaziyyat"></div>
+   <div><label>Qapalı sual sayı</label><input id="nc" type="number" min="0" max="100" value="10"></div>
+   <div><label>Variant sayı</label><select id="nv"><option>4</option><option>5</option><option>3</option></select></div>
+   <div><label>Açıq sual sayı</label><input id="no" type="number" min="0" max="30" value="0"></div>
+  </div>
+  <p><button class="p" id="mk">Cavab cədvəlini yarat</button></p>
+ </div>
+ <div class="card hid" id="keycard">
+  <h2>2. Düzgün cavablar və ballar</h2>
+  <div class="row" style="margin-bottom:10px"><div><label>Hamısına eyni bal</label><input id="allp" type="number" step="0.5" value="1"></div><div style="align-self:end"><button id="applyp">Tətbiq et</button></div></div>
+  <div class="sc"><table id="ckey"></table></div>
+  <div id="openwrap" class="hid">
+   <h3 style="font-size:16px;margin:16px 0 6px">Açıq suallar</h3>
+   <div class="chk"><input type="checkbox" id="chkopen" checked><span>Açıq suallar yoxlansın</span></div>
+   <div class="sc"><table id="okey"></table></div>
+   <p class="mut" style="font-size:13px">Nümunə cavab və ya yoxlama meyarını yazın. Şagirdin əl yazısı oxunmasa, həmin cavab yoxlanmır və sonda “oxunmadı” kimi bildirilir.</p>
+  </div>
+  <p><button class="p" id="start">Sessiyanı başlat</button></p>
+ </div>
+</section>
+
+<section id="work" class="hid">
+ <div class="card">
+  <div class="top"><h2 id="wtitle" style="margin:0"></h2><span class="pill" id="wsum"></span></div>
+  <p class="mut" style="font-size:14px">Hər şagirdin kağızının şəklini çəkin və ya qalereyadan seçin. Düzgün cavablar sessiya bitənə qədər yadda qalır.</p>
+  <div class="big">
+   <button class="p" id="bcam">📷 Şəkil çək</button>
+   <button id="bgal">🖼️ Qalereyadan seç</button>
+  </div>
+  <input type="file" id="fcam" accept="image/*" capture="environment" class="hid">
+  <input type="file" id="fgal" accept="image/*" multiple class="hid">
+  <div id="queue" style="margin-top:10px"></div>
+ </div>
+ <div class="card">
+  <div class="top"><h2 style="margin:0">Nəticələr</h2><span><button id="csv">CSV yüklə</button> <button class="d" id="end">Sessiyanı bitir</button></span></div>
+  <div class="sc"><table id="res"></table></div>
+  <div id="details"></div>
+ </div>
+</section>
+<div id="msg" class="mut" style="font-size:14px"></div>
+</main>
+<script>
+(function(){
+var $=function(i){return document.getElementById(i)};
+var LET="ABCDE";
+var S=null; // session
+var sample=null, dl=null;
+function esc(t){return String(t).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function save(){try{if(S){var c=JSON.parse(JSON.stringify(S));c.students.forEach(function(s){delete s.thumb});localStorage.setItem("ty_session",JSON.stringify(c))}}catch(e){}}
+function clearSave(){try{localStorage.removeItem("ty_session")}catch(e){}}
+
+// ---- setup
+$("mk").onclick=function(){
+ var nc=Math.max(0,Math.min(100,+$("nc").value||0)),no=Math.max(0,Math.min(30,+$("no").value||0)),nv=+$("nv").value;
+ var h="<tr><th>№</th><th>Düzgün cavab</th><th>Bal</th></tr>";
+ for(var i=1;i<=nc;i++){var o='<option value="">—</option>';for(var k=0;k<nv;k++)o+='<option>'+LET[k]+'</option>';
+  h+='<tr><td>'+i+'</td><td><select class="ca">'+o+'</select></td><td><input class="cp" type="number" step="0.5" min="0" value="1"></td></tr>'}
+ $("ckey").innerHTML=h;
+ var g="<tr><th>№</th><th>Nümunə cavab / meyar</th><th>Maks. bal</th></tr>";
+ for(var j=1;j<=no;j++)g+='<tr><td>'+j+'</td><td class="w"><input class="om" placeholder="düzgün cavab"></td><td><input class="op" type="number" step="0.5" min="0" value="2"></td></tr>';
+ $("okey").innerHTML=g;$("openwrap").classList.toggle("hid",no===0);
+ $("keycard").classList.remove("hid");$("keycard").scrollIntoView({behavior:"smooth"});
+};
+$("applyp").onclick=function(){var v=$("allp").value;document.querySelectorAll(".cp").forEach(function(e){e.value=v})};
+
+$("start").onclick=async function(){
+ var ca=[].slice.call(document.querySelectorAll(".ca")),cp=[].slice.call(document.querySelectorAll(".cp"));
+ if(!ca.length&&!document.querySelectorAll(".om").length){$("msg").textContent="Cədvəl boşdur.";return}
+ for(var i=0;i<ca.length;i++)if(!ca[i].value){$("msg").textContent="Sual "+(i+1)+" üçün düzgün cavab seçilməyib.";ca[i].focus();return}
+ var om=[].slice.call(document.querySelectorAll(".om")),op=[].slice.call(document.querySelectorAll(".op"));
+ S={name:$("sname").value.trim()||"Sessiya",nv:+$("nv").value,key:ca.map(function(e,i){return{a:e.value,p:+cp[i].value||0}}),
+    open:om.map(function(e,i){return{m:e.value.trim(),p:+op[i].value||0}}),checkOpen:$("chkopen").checked,students:[]};
+ $("msg").textContent="";
+ try{sample=await claude.use("sample");var lim=sample&&await sample.limits().catch(function(){return null});if(!lim||!lim.images)sample=null}catch(e){sample=null}
+ try{dl=await claude.use("downloads")}catch(e){dl=null}
+ openWork();save();
+};
+function openWork(){
+ $("setup").classList.add("hid");$("work").classList.remove("hid");
+ $("wtitle").textContent=S.name;
+ if(!sample)$("msg").textContent="Diqqət: Claude ilə şəkil oxuma bu görünüşdə mövcud deyil. Səhifəni Claude hesabınızla açın.";
+ render();
+}
+
+// ---- image upload
+$("bcam").onclick=function(){$("fcam").click()};$("bgal").onclick=function(){$("fgal").click()};
+function onFiles(e){var fs=[].slice.call(e.target.files);e.target.value="";fs.forEach(function(f){addStudent(f)})}
+$("fcam").onchange=onFiles;$("fgal").onchange=onFiles;
+var queue=[],busy=false,uid=0;
+function addStudent(f){var st={id:++uid,name:"",status:"wait",closed:{},open:{},thumb:URL.createObjectURL(f),file:f};S.students.push(st);queue.push(st);render();pump()}
+async function pump(){if(busy)return;busy=true;while(queue.length){var st=queue.shift();st.status="busy";render();try{await process(st)}catch(err){st.status="err";st.err=(err&&err.message)||"xəta"}render();save()}busy=false}
+function shrink(f){return new Promise(function(res,rej){var im=new Image();im.onload=function(){var m=1800,r=Math.min(1,m/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*r);c.height=Math.round(im.height*r);c.getContext("2d").drawImage(im,0,0,c.width,c.height);c.toBlob(function(b){b?res(b):rej(new Error("Şəkil işlənmədi"))},"image/jpeg",.85)};im.onerror=function(){rej(new Error("Şəkil açılmadı"))};im.src=URL.createObjectURL(f)})}
+async function process(st){
+ if(!sample)throw new Error("Claude mövcud deyil");
+ var blob=await shrink(st.file),n=S.key.length,opts=LET.slice(0,S.nv).split("").join(", ");
+ var p="Bu şəkil bir şagirdin doldurduğu test kağızıdır. Tapşırıq:\n1) Şagirdin adını/soyadını oxu (yoxdursa boş sətir).\n";
+ if(n)p+="2) Qapalı suallar: "+n+" sual, variantlar "+opts+". Hər sualda şagirdin işarələdiyi variantı müəyyən et. Heç nə işarələnməyibsə \"\" yaz. Birdən çox işarə, silinmiş və ya aydın olmayan hallarda \"?\" yaz. Heç vaxt təxmin etmə.\n";
+ if(S.open.length&&S.checkOpen){p+="3) Açıq suallar (şagirdin əl yazısı cavabını oxu və verilmiş nümunə cavaba görə qiymətləndir; qismən bal ola bilər):\n";S.open.forEach(function(o,i){p+="   Açıq "+(i+1)+": nümunə cavab = "+(o.m||"(verilməyib, ümumi düzgünlüyə bax)")+"; maksimum bal = "+o.p+"\n"})
+  p+="   Cavab oxunmursa və ya aydın deyilsə readable=false və awarded=0 yaz. Cavab yoxdursa text=\"\", readable=true, awarded=0.\n"}
+ p+="Yalnız JSON qaytar, başqa heç nə yazma, formatı: {\"name\":\"\",\"closed\":{\"1\":\"A\"},\"open\":{\"1\":{\"text\":\"\",\"readable\":true,\"awarded\":0}}}";
+ var r=await sample.json(p,{images:[blob],cache:false});
+ if(!r||typeof r!=="object")throw new Error("Cavab oxunmadı");
+ st.name=String(r.name||"").trim();
+ for(var i=1;i<=n;i++){var v=String((r.closed||{})[i]==null?"":(r.closed||{})[i]).trim().toUpperCase();st.closed[i]=(v===""||v==="?"||LET.slice(0,S.nv).indexOf(v)>-1&&v.length===1)?v:"?"}
+ if(S.open.length&&S.checkOpen){S.open.forEach(function(o,i){var x=(r.open||{})[i+1]||{};st.open[i+1]={text:String(x.text||""),readable:x.readable!==false,awarded:Math.max(0,Math.min(o.p,+x.awarded||0))}})}
+ st.status="done";
+}
+
+// ---- stats
+function stats(st){var c=0,w=0,b=0,u=0,sc=0,mx=0,uo=0;
+ S.key.forEach(function(k,i){var a=st.closed[i+1];mx+=k.p;if(a==="?"){u++}else if(a===""||a==null){b++}else if(a===k.a){c++;sc+=k.p}else w++});
+ if(S.checkOpen)S.open.forEach(function(o,i){var x=st.open[i+1];mx+=o.p;if(x){if(x.readable)sc+=x.awarded;else uo++}});
+ return{c:c,w:w,b:b,u:u,uo:uo,sc:sc,mx:mx}}
+function f(n){return Math.round(n*100)/100}
+
+// ---- render
+function render(){
+ var q="",done=S.students.filter(function(s){return s.status==="done"});
+ S.students.forEach(function(s){if(s.status!=="done")q+='<div class="q"><span>'+(s.status==="busy"?"⏳ Oxunur…":s.status==="wait"?"Növbədə":'<span class="bad">❌ '+esc(s.err||"xəta")+'</span>')+'</span><span>'+(s.status==="err"?'<button data-retry="'+s.id+'">Yenidən</button> ':"")+'<button data-del="'+s.id+'">✕</button></span></div>'});
+ $("queue").innerHTML=q;
+ $("wsum").textContent=done.length+" şagird yoxlanıb";
+ var h="<tr><th>Şagird</th><th>Düz</th><th>Səhv</th><th>Boş</th><th>Oxunmadı</th><th>Bal</th></tr>";
+ done.forEach(function(s,i){var t=stats(s);h+='<tr><td>'+esc(s.name||"Şagird "+(i+1))+'</td><td class="ok">'+t.c+'</td><td class="bad">'+t.w+'</td><td>'+t.b+'</td><td class="warn">'+(t.u+t.uo||"")+'</td><td><b>'+f(t.sc)+'</b> / '+f(t.mx)+'</td></tr>'});
+ $("res").innerHTML=h;
+ var d="";
+ done.forEach(function(s,i){var t=stats(s),nm=s.name||"Şagird "+(i+1);
+  d+='<details><summary>'+esc(nm)+' — '+f(t.sc)+' bal'+(t.u+t.uo?' <span class="warn">⚠ '+(t.u+t.uo)+' oxunmadı</span>':'')+'</summary>';
+  d+='<p><label>Ad</label><input data-name="'+s.id+'" value="'+esc(s.name)+'"></p>';
+  d+='<img src="'+s.thumb+'" alt="" style="max-width:100%;max-height:260px;border-radius:8px">';
+  d+='<div class="grid">';
+  S.key.forEach(function(k,j){var a=s.closed[j+1],cls=a==="?"?"warn":a===""?"mut":a===k.a?"ok":"bad";var o='<option value="">boş</option><option value="?"'+(a==="?"?" selected":"")+'>oxunmadı</option>';for(var m=0;m<S.nv;m++)o+='<option'+(a===LET[m]?" selected":"")+'>'+LET[m]+'</option>';
+   d+='<div class="'+cls+'">'+(j+1)+'. (düz: '+k.a+') <select data-id="'+s.id+'" data-q="'+(j+1)+'">'+o+'</select></div>'});
+  d+='</div>';
+  if(S.checkOpen&&S.open.length){S.open.forEach(function(o,j){var x=s.open[j+1]||{text:"",readable:true,awarded:0};
+   d+='<p><b>Açıq '+(j+1)+':</b> '+(x.readable?esc(x.text||"(boş)"):'<span class="warn">oxunmadı</span>')+'<br>Bal: <input style="width:80px" type="number" step="0.5" min="0" max="'+o.p+'" data-oid="'+s.id+'" data-oq="'+(j+1)+'" value="'+x.awarded+'"> / '+o.p+(x.readable?"":' <button data-ok="'+s.id+'" data-okq="'+(j+1)+'">Mən yoxladım</button>')+'</p>'})}
+  d+='</details>'});
+ var op=$("details").querySelector("details[open]"),oi=op?[].indexOf.call($("details").children,op):-1;
+ $("details").innerHTML=d;if(oi>-1&&$("details").children[oi])$("details").children[oi].open=true;
+}
+document.addEventListener("change",function(e){var t=e.target,s;
+ if(t.dataset.q){s=S.students.filter(function(x){return x.id==t.dataset.id})[0];s.closed[t.dataset.q]=t.value;render();save()}
+ else if(t.dataset.name){s=S.students.filter(function(x){return x.id==t.dataset.name})[0];s.name=t.value.trim();render();save()}
+ else if(t.dataset.oid){s=S.students.filter(function(x){return x.id==t.dataset.oid})[0];var o=s.open[t.dataset.oq];o.awarded=Math.max(0,Math.min(S.open[t.dataset.oq-1].p,+t.value||0));render();save()}});
+document.addEventListener("click",function(e){var t=e.target,s;
+ if(t.dataset.del){S.students=S.students.filter(function(x){return x.id!=t.dataset.del});queue=queue.filter(function(x){return x.id!=t.dataset.del});render();save()}
+ else if(t.dataset.retry){s=S.students.filter(function(x){return x.id==t.dataset.retry})[0];s.status="wait";queue.push(s);render();pump()}
+ else if(t.dataset.ok){s=S.students.filter(function(x){return x.id==t.dataset.ok})[0];s.open[t.dataset.okq].readable=true;render();save()}});
+
+// ---- export / end
+function csvText(){var rows=[["Şagird","Düzgün","Səhv","Boş","Oxunmadı","Bal","Maks. bal"]];S.students.filter(function(s){return s.status==="done"}).forEach(function(s,i){var t=stats(s);rows.push([s.name||"Şagird "+(i+1),t.c,t.w,t.b,t.u+t.uo,f(t.sc),f(t.mx)])});
+ return "\ufeff"+rows.map(function(r){return r.map(function(c){return '"'+String(c).replace(/"/g,'""')+'"'}).join(",")}).join("\n")}
+$("csv").onclick=async function(){try{if(!dl)throw 0;await dl.save({filename:(S.name||"netice")+".csv",data:csvText()})}catch(e){try{await navigator.clipboard.writeText(csvText());$("msg").textContent="Yükləmə mümkün olmadı, nəticələr mübadilə buferinə köçürüldü."}catch(x){$("msg").textContent="Yükləmə mümkün olmadı."}}};
+$("end").onclick=function(){
+ if(!document.getElementById("endsure")){var b=document.createElement("span");b.id="endsure";b.innerHTML=' Bitirək? <button class="d" id="yes">Bəli</button>';$("end").after(b);$("yes").onclick=function(){
+  S.ended=true;$("work").querySelector(".big").classList.add("hid");$("work").querySelector("p").classList.add("hid");$("end").classList.add("hid");b.remove();
+  var un=0;S.students.forEach(function(s){if(s.status==="done"){var t=stats(s);un+=t.u+t.uo}});
+  $("msg").textContent="Sessiya bitdi. "+(un?un+" cavab oxunmadığı üçün yoxlanmadı (ətraflı hissədə düzəldə bilərsiniz).":"Bütün cavablar oxundu.");clearSave();
+  var nb=document.createElement("button");nb.className="p";nb.textContent="Yeni sessiya";nb.onclick=function(){location.reload()};$("csv").after(nb)}}};
+})();
+</script>
+</body>
+</html>
