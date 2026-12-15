@@ -32,6 +32,7 @@ td.w input{min-width:180px}
 .q{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--bd);font-size:14px}
 .ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}.mut{color:var(--mut)}
 .pill{display:inline-block;padding:2px 8px;border-radius:99px;border:1px solid var(--bd);font-size:13px}
+td.n{white-space:normal;min-width:90px}
 details{border-top:1px solid var(--bd);padding:8px 0}summary{cursor:pointer}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin-top:8px}
 .grid div{font-size:13px}
@@ -84,6 +85,9 @@ details{border-top:1px solid var(--bd);padding:8px 0}summary{cursor:pointer}
   </div>
   <input type="file" id="fcam" accept="image/*" capture="environment" class="hid">
   <input type="file" id="fgal" accept="image/*" multiple class="hid">
+  <input type="file" id="fadd" accept="image/*" multiple class="hid">
+  <div class="chk"><input type="checkbox" id="two"><span>Test 2 vərəqdir (ön və arxa üz). Şəkillər cüt-cüt eyni şagirdə aid edilir</span></div>
+  <div id="pend" class="warn" style="font-size:14px"></div>
   <div id="queue" style="margin-top:10px"></div>
  </div>
  <div class="card">
@@ -106,7 +110,7 @@ $("ksave").onclick=function(){var v=$("akey").value.trim();if(!v){$("kst").textC
 $("kdel").onclick=function(){try{localStorage.removeItem("ty_gkey")}catch(e){}$("akey").value="";$("kst").textContent="Açar silindi"}})();
 function toB64(b){return new Promise(function(res,rej){var r=new FileReader();r.onload=function(){res(String(r.result).split(",")[1])};r.onerror=function(){rej(new Error("Şəkil oxunmadı"))};r.readAsDataURL(b)})}
 function esc(t){return String(t).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
-function save(){try{if(S){var c=JSON.parse(JSON.stringify(S));c.students.forEach(function(s){delete s.thumb});localStorage.setItem("ty_session",JSON.stringify(c))}}catch(e){}}
+function save(){try{if(S){var c=JSON.parse(JSON.stringify(S));c.students.forEach(function(s){delete s.thumbs});localStorage.setItem("ty_session",JSON.stringify(c))}}catch(e){}}
 function clearSave(){try{localStorage.removeItem("ty_session")}catch(e){}}
 
 // ---- setup
@@ -141,57 +145,76 @@ function openWork(){
 }
 
 // ---- image upload
+var twoPage=false,pendingFront=null,jobs=[],busy=false,uid=0,addTarget=null;
+$("two").onchange=function(){twoPage=$("two").checked;pendingFront=null;pend()};
+function pend(){$("pend").innerHTML=pendingFront?'📄 Ön vərəq alındı. İndi <b>arxa vərəqi</b> çəkin və ya seçin. <button id="solo">Tək vərəq kimi yoxla</button>':"";var b=$("solo");if(b)b.onclick=function(){var f=pendingFront;pendingFront=null;pend();addJob([f],null)}}
 $("bcam").onclick=function(){$("fcam").click()};$("bgal").onclick=function(){$("fgal").click()};
-function onFiles(e){var fs=[].slice.call(e.target.files);e.target.value="";fs.forEach(function(f){addStudent(f)})}
+function onFiles(e){var fs=[].slice.call(e.target.files);e.target.value="";
+ fs.forEach(function(f){if(twoPage){if(pendingFront){addJob([pendingFront,f],null);pendingFront=null}else pendingFront=f}else addJob([f],null)});pend()}
 $("fcam").onchange=onFiles;$("fgal").onchange=onFiles;
-var queue=[],busy=false,uid=0;
-function addStudent(f){var st={id:++uid,name:"",status:"wait",closed:{},open:{},thumb:URL.createObjectURL(f),file:f};S.students.push(st);queue.push(st);render();pump()}
-async function pump(){if(busy)return;busy=true;while(queue.length){var st=queue.shift();st.status="busy";render();try{await process(st)}catch(err){st.status="err";st.err=(err&&err.message)||"xəta"}render();save()}busy=false}
+$("fadd").onchange=function(e){var fs=[].slice.call(e.target.files);e.target.value="";var st=S.students.filter(function(x){return x.id==addTarget})[0];addTarget=null;if(st&&fs.length)addJob(fs,st)};
+function addJob(files,st){jobs.push({id:++uid,files:files,st:st,status:"wait"});render();pump()}
+async function pump(){if(busy)return;busy=true;var j;
+ while((j=jobs.filter(function(x){return x.status==="wait"})[0])){j.status="busy";render();
+  try{var r=await readPages(j);finish(j,r);jobs=jobs.filter(function(x){return x!==j})}catch(err){j.status="err";j.err=(err&&err.message)||"xəta"}
+  render();save()}
+ busy=false}
 function shrink(f){return new Promise(function(res,rej){var im=new Image();im.onload=function(){var m=1800,r=Math.min(1,m/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*r);c.height=Math.round(im.height*r);c.getContext("2d").drawImage(im,0,0,c.width,c.height);c.toBlob(function(b){b?res(b):rej(new Error("Şəkil işlənmədi"))},"image/jpeg",.85)};im.onerror=function(){rej(new Error("Şəkil açılmadı"))};im.src=URL.createObjectURL(f)})}
-async function process(st){
+async function readPages(j){
  var key=getKey();if(!key)throw new Error("API açarı yoxdur");
- var blob=await shrink(st.file),n=S.key.length,opts=LET.slice(0,S.nv).split("").join(", ");
- var p="Bu şəkil bir şagirdin doldurduğu test kağızıdır. Tapşırıq:\n1) Şagirdin adını/soyadını oxu (yoxdursa boş sətir).\n";
+ var n=S.key.length,opts=LET.slice(0,S.nv).split("").join(", "),np=j.files.length;
+ var p=(np>1?"Bu "+np+" şəkil eyni şagirdin test kağızının ardıcıl vərəqləridir (ön və arxa üz). Sualların nömrələri kağızda yazılıb, nömrəyə görə birləşdir.":"Bu şəkil bir şagirdin doldurduğu test kağızıdır.")+(j.st?" Bu vərəq artıq yoxlanmış testin davamıdır.":"")+" Bu vərəqlərdə olmayan suallar üçün \"\" yaz. Tapşırıq:\n1) Şagirdin adını/soyadını oxu (yoxdursa boş sətir).\n";
  if(n)p+="2) Qapalı suallar: "+n+" sual, variantlar "+opts+". Hər sualda şagirdin işarələdiyi variantı müəyyən et. Heç nə işarələnməyibsə \"\" yaz. Birdən çox işarə, silinmiş və ya aydın olmayan hallarda \"?\" yaz. Heç vaxt təxmin etmə.\n";
  if(S.open.length&&S.checkOpen){p+="3) Açıq suallar (şagirdin əl yazısı cavabını oxu və verilmiş nümunə cavaba görə qiymətləndir; qismən bal ola bilər):\n";S.open.forEach(function(o,i){p+="   Açıq "+(i+1)+": nümunə cavab = "+(o.m||"(verilməyib, ümumi düzgünlüyə bax)")+"; maksimum bal = "+o.p+"\n"})
   p+="   Cavab oxunmursa və ya aydın deyilsə readable=false və awarded=0 yaz. Cavab yoxdursa text=\"\", readable=true, awarded=0.\n"}
  p+="Yalnız JSON qaytar, başqa heç nə yazma, formatı: {\"name\":\"\",\"closed\":{\"1\":\"A\"},\"open\":{\"1\":{\"text\":\"\",\"readable\":true,\"awarded\":0}}}";
- var b64=await toB64(blob);
- var resp=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(getModel())+":generateContent",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},body:JSON.stringify({contents:[{parts:[{text:p},{inline_data:{mime_type:"image/jpeg",data:b64}}]}],generationConfig:{responseMimeType:"application/json"}})});
+ var parts=[{text:p}];
+ for(var k=0;k<np;k++){var b64=await toB64(await shrink(j.files[k]));parts.push({inline_data:{mime_type:"image/jpeg",data:b64}})}
+ var resp=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(getModel())+":generateContent",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},body:JSON.stringify({contents:[{parts:parts}],generationConfig:{responseMimeType:"application/json"}})});
  var data=await resp.json().catch(function(){return null});
  if(!resp.ok){var em=(data&&data.error&&data.error.message)||("HTTP "+resp.status);if(resp.status===429)em="Limit doldu, bir az gözləyib “Yenidən” basın";throw new Error(em)}
  var txt=data&&data.candidates&&data.candidates[0]&&data.candidates[0].content&&data.candidates[0].content.parts&&data.candidates[0].content.parts.map(function(x){return x.text||""}).join("");
  if(!txt)throw new Error("Boş cavab gəldi");
  var r;try{r=JSON.parse(txt.replace(/```json|```/g,"").trim())}catch(e){throw new Error("Cavab oxunmadı")}
  if(!r||typeof r!=="object")throw new Error("Cavab oxunmadı");
- st.name=String(r.name||"").trim();
- for(var i=1;i<=n;i++){var v=String((r.closed||{})[i]==null?"":(r.closed||{})[i]).trim().toUpperCase();st.closed[i]=(v===""||v==="?"||LET.slice(0,S.nv).indexOf(v)>-1&&v.length===1)?v:"?"}
- if(S.open.length&&S.checkOpen){S.open.forEach(function(o,i){var x=(r.open||{})[i+1]||{};st.open[i+1]={text:String(x.text||""),readable:x.readable!==false,awarded:Math.max(0,Math.min(o.p,+x.awarded||0))}})}
- st.status="done";
-}
+ var out={name:String(r.name||"").trim(),closed:{},open:{}};
+ for(var i=1;i<=n;i++){var v=String((r.closed||{})[i]==null?"":(r.closed||{})[i]).trim().toUpperCase();out.closed[i]=(v===""||v==="?"||LET.slice(0,S.nv).indexOf(v)>-1&&v.length===1)?v:"?"}
+ if(S.open.length&&S.checkOpen){S.open.forEach(function(o,i){var x=(r.open||{})[i+1]||{};out.open[i+1]={text:String(x.text||""),readable:x.readable!==false,awarded:Math.max(0,Math.min(o.p,+x.awarded||0))}})}
+ return out}
+function norm(t){return t.toLowerCase().replace(/\s+/g," ").trim()}
+function finish(j,r){var st=j.st;
+ if(!st&&r.name){st=S.students.filter(function(x){return x.name&&norm(x.name)===norm(r.name)})[0];if(st)$("msg").textContent=st.name+": vərəq mövcud şagirdə birləşdirildi."}
+ var th=j.files.map(function(f){return URL.createObjectURL(f)});
+ if(!st){S.students.push({id:++uid,name:r.name,closed:r.closed,open:r.open,thumbs:th});return}
+ st.thumbs=(st.thumbs||[]).concat(th);
+ if(!st.name&&r.name)st.name=r.name;
+ Object.keys(r.closed).forEach(function(k){var nv=r.closed[k],ov=st.closed[k];if(nv==="")return;if(nv==="?"&&ov&&ov!=="?")return;st.closed[k]=nv});
+ Object.keys(r.open).forEach(function(k){var nv=r.open[k],ov=st.open[k];if(ov&&ov.readable&&ov.text&&!nv.text)return;if(nv.text||!nv.readable)st.open[k]=nv})}
 
 // ---- stats
-function stats(st){var c=0,w=0,b=0,u=0,sc=0,mx=0,uo=0;
- S.key.forEach(function(k,i){var a=st.closed[i+1];mx+=k.p;if(a==="?"){u++}else if(a===""||a==null){b++}else if(a===k.a){c++;sc+=k.p}else w++});
- if(S.checkOpen)S.open.forEach(function(o,i){var x=st.open[i+1];mx+=o.p;if(x){if(x.readable)sc+=x.awarded;else uo++}});
- return{c:c,w:w,b:b,u:u,uo:uo,sc:sc,mx:mx}}
+function stats(st){var c=0,w=[],b=[],u=[],sc=0,mx=0;
+ S.key.forEach(function(k,i){var a=st.closed[i+1];mx+=k.p;if(a==="?")u.push(i+1);else if(a===""||a==null)b.push(i+1);else if(a===k.a){c++;sc+=k.p}else w.push(i+1)});
+ if(S.checkOpen)S.open.forEach(function(o,i){var x=st.open[i+1];mx+=o.p;if(x){if(x.readable)sc+=x.awarded;else u.push("açıq "+(i+1))}});
+ return{c:c,w:w,b:b,u:u,sc:sc,mx:mx}}
 function f(n){return Math.round(n*100)/100}
+function lst(a){return a.length?'<br><span class="mut" style="font-size:13px">№ '+a.join(", ")+'</span>':""}
 
 // ---- render
 function render(){
- var q="",done=S.students.filter(function(s){return s.status==="done"});
- S.students.forEach(function(s){if(s.status!=="done")q+='<div class="q"><span>'+(s.status==="busy"?"⏳ Oxunur…":s.status==="wait"?"Növbədə":'<span class="bad">❌ '+esc(s.err||"xəta")+'</span>')+'</span><span>'+(s.status==="err"?'<button data-retry="'+s.id+'">Yenidən</button> ':"")+'<button data-del="'+s.id+'">✕</button></span></div>'});
+ var q="";
+ jobs.forEach(function(j){q+='<div class="q"><span>'+(j.status==="busy"?"⏳ Oxunur…":j.status==="wait"?"Növbədə":'<span class="bad">❌ '+esc(j.err||"xəta")+'</span>')+(j.st?" (əlavə vərəq: "+esc(j.st.name||"şagird")+")":"")+(j.files.length>1?" · "+j.files.length+" vərəq":"")+'</span><span>'+(j.status==="err"?'<button data-retry="'+j.id+'">Yenidən</button> ':"")+(j.status!=="busy"?'<button data-del="'+j.id+'">✕</button>':"")+'</span></div>'});
  $("queue").innerHTML=q;
+ var done=S.students;
  $("wsum").textContent=done.length+" şagird yoxlanıb";
  var h="<tr><th>Şagird</th><th>Düz</th><th>Səhv</th><th>Boş</th><th>Oxunmadı</th><th>Bal</th></tr>";
- done.forEach(function(s,i){var t=stats(s);h+='<tr><td>'+esc(s.name||"Şagird "+(i+1))+'</td><td class="ok">'+t.c+'</td><td class="bad">'+t.w+'</td><td>'+t.b+'</td><td class="warn">'+(t.u+t.uo||"")+'</td><td><b>'+f(t.sc)+'</b> / '+f(t.mx)+'</td></tr>'});
+ done.forEach(function(s,i){var t=stats(s);h+='<tr><td>'+esc(s.name||"Şagird "+(i+1))+'</td><td class="ok">'+t.c+'</td><td class="n bad">'+t.w.length+lst(t.w)+'</td><td class="n">'+t.b.length+lst(t.b)+'</td><td class="n warn">'+(t.u.length||"")+lst(t.u)+'</td><td><b>'+f(t.sc)+'</b> / '+f(t.mx)+'</td></tr>'});
  $("res").innerHTML=h;
  var d="";
  done.forEach(function(s,i){var t=stats(s),nm=s.name||"Şagird "+(i+1);
-  d+='<details><summary>'+esc(nm)+' — '+f(t.sc)+' bal'+(t.u+t.uo?' <span class="warn">⚠ '+(t.u+t.uo)+' oxunmadı</span>':'')+'</summary>';
+  d+='<details><summary>'+esc(nm)+' — '+f(t.sc)+' bal'+(t.u.length?' <span class="warn">⚠ '+t.u.length+' oxunmadı</span>':'')+'</summary>';
   d+='<p><label>Ad</label><input data-name="'+s.id+'" value="'+esc(s.name)+'"></p>';
-  d+='<img src="'+s.thumb+'" alt="" style="max-width:100%;max-height:260px;border-radius:8px">';
-  d+='<div class="grid">';
+  (s.thumbs||[]).forEach(function(u){d+='<img src="'+u+'" alt="" style="max-width:100%;max-height:260px;border-radius:8px;margin-right:6px">'});
+  d+='<p><button data-add="'+s.id+'">＋ Vərəq əlavə et (arxa üz)</button> <button class="d" data-sdel="'+s.id+'">Şagirdi sil</button></p><div class="grid">';
   S.key.forEach(function(k,j){var a=s.closed[j+1],cls=a==="?"?"warn":a===""?"mut":a===k.a?"ok":"bad";var o='<option value="">boş</option><option value="?"'+(a==="?"?" selected":"")+'>oxunmadı</option>';for(var m=0;m<S.nv;m++)o+='<option'+(a===LET[m]?" selected":"")+'>'+LET[m]+'</option>';
    d+='<div class="'+cls+'">'+(j+1)+'. (düz: '+k.a+') <select data-id="'+s.id+'" data-q="'+(j+1)+'">'+o+'</select></div>'});
   d+='</div>';
@@ -201,23 +224,26 @@ function render(){
  var op=$("details").querySelector("details[open]"),oi=op?[].indexOf.call($("details").children,op):-1;
  $("details").innerHTML=d;if(oi>-1&&$("details").children[oi])$("details").children[oi].open=true;
 }
+function stu(id){return S.students.filter(function(x){return x.id==id})[0]}
 document.addEventListener("change",function(e){var t=e.target,s;
- if(t.dataset.q){s=S.students.filter(function(x){return x.id==t.dataset.id})[0];s.closed[t.dataset.q]=t.value;render();save()}
- else if(t.dataset.name){s=S.students.filter(function(x){return x.id==t.dataset.name})[0];s.name=t.value.trim();render();save()}
- else if(t.dataset.oid){s=S.students.filter(function(x){return x.id==t.dataset.oid})[0];var o=s.open[t.dataset.oq];o.awarded=Math.max(0,Math.min(S.open[t.dataset.oq-1].p,+t.value||0));render();save()}});
+ if(t.dataset.q){s=stu(t.dataset.id);s.closed[t.dataset.q]=t.value;render();save()}
+ else if(t.dataset.name){s=stu(t.dataset.name);s.name=t.value.trim();render();save()}
+ else if(t.dataset.oid){s=stu(t.dataset.oid);s.open[t.dataset.oq].awarded=Math.max(0,Math.min(S.open[t.dataset.oq-1].p,+t.value||0));render();save()}});
 document.addEventListener("click",function(e){var t=e.target,s;
- if(t.dataset.del){S.students=S.students.filter(function(x){return x.id!=t.dataset.del});queue=queue.filter(function(x){return x.id!=t.dataset.del});render();save()}
- else if(t.dataset.retry){s=S.students.filter(function(x){return x.id==t.dataset.retry})[0];s.status="wait";queue.push(s);render();pump()}
- else if(t.dataset.ok){s=S.students.filter(function(x){return x.id==t.dataset.ok})[0];s.open[t.dataset.okq].readable=true;render();save()}});
+ if(t.dataset.del){jobs=jobs.filter(function(x){return x.id!=t.dataset.del});render()}
+ else if(t.dataset.retry){jobs.forEach(function(x){if(x.id==t.dataset.retry)x.status="wait"});render();pump()}
+ else if(t.dataset.add){addTarget=t.dataset.add;$("fadd").click()}
+ else if(t.dataset.sdel){S.students=S.students.filter(function(x){return x.id!=t.dataset.sdel});render();save()}
+ else if(t.dataset.ok){s=stu(t.dataset.ok);s.open[t.dataset.okq].readable=true;render();save()}});
 
 // ---- export / end
-function csvText(){var rows=[["Şagird","Düzgün","Səhv","Boş","Oxunmadı","Bal","Maks. bal"]];S.students.filter(function(s){return s.status==="done"}).forEach(function(s,i){var t=stats(s);rows.push([s.name||"Şagird "+(i+1),t.c,t.w,t.b,t.u+t.uo,f(t.sc),f(t.mx)])});
+function csvText(){var rows=[["Şagird","Düzgün","Səhv","Səhv suallar","Boş","Boş suallar","Oxunmadı","Oxunmayan suallar","Bal","Maks. bal"]];S.students.forEach(function(s,i){var t=stats(s);rows.push([s.name||"Şagird "+(i+1),t.c,t.w.length,t.w.join(" "),t.b.length,t.b.join(" "),t.u.length,t.u.join(" "),f(t.sc),f(t.mx)])});
  return "\ufeff"+rows.map(function(r){return r.map(function(c){return '"'+String(c).replace(/"/g,'""')+'"'}).join(",")}).join("\n")}
 $("csv").onclick=async function(){try{var u=URL.createObjectURL(new Blob([csvText()],{type:"text/csv;charset=utf-8"})),a=document.createElement("a");a.href=u;a.download=(S.name||"netice")+".csv";document.body.appendChild(a);a.click();a.remove()}catch(e){$("msg").textContent="Yükləmə mümkün olmadı."}};
 $("end").onclick=function(){
  if(!document.getElementById("endsure")){var b=document.createElement("span");b.id="endsure";b.innerHTML=' Bitirək? <button class="d" id="yes">Bəli</button>';$("end").after(b);$("yes").onclick=function(){
-  S.ended=true;$("work").querySelector(".big").classList.add("hid");$("work").querySelector("p").classList.add("hid");$("end").classList.add("hid");b.remove();
-  var un=0;S.students.forEach(function(s){if(s.status==="done"){var t=stats(s);un+=t.u+t.uo}});
+  S.ended=true;$("work").querySelector(".big").classList.add("hid");$("work").querySelector("p").classList.add("hid");$("end").classList.add("hid");$("two").parentNode.classList.add("hid");$("pend").innerHTML="";b.remove();
+  var un=0;S.students.forEach(function(s){var t=stats(s);un+=t.u.length});
   $("msg").textContent="Sessiya bitdi. "+(un?un+" cavab oxunmadığı üçün yoxlanmadı (ətraflı hissədə düzəldə bilərsiniz).":"Bütün cavablar oxundu.");clearSave();
   var nb=document.createElement("button");nb.className="p";nb.textContent="Yeni sessiya";nb.onclick=function(){location.reload()};$("csv").after(nb)}}};
 })();
